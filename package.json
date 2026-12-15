@@ -9,14 +9,15 @@
     "lint": "eslint"
   },
   "dependencies": {
-    "next": "16.5.1",
+    "next": "^15.5.29",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
     "@tailwindcss/turbopack": "4.3.3",
-    "eslint": "^10",
-    "eslint-config-next": "16.5.1",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^15.5.29",
     "tailwindcss": "4.3.3"
   }
 }
