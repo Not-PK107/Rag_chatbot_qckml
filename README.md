@@ -1,36 +1,60 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# Knowledge-Base Chatbot (QuickML RAG + Catalyst Slate)
 
-## Getting Started
+A Next.js (JavaScript + Tailwind CSS) documentation chatbot powered by **Zoho Catalyst QuickML** Retrieval-Augmented Generation (RAG) and hosted on **Zoho Catalyst Slate**. Supports both **Standard RAG** (Response Generation) and **Agentic RAG** deployments, dark/light themes, and in-memory session conversation history.
 
-First, run the development server:
+---
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## Prerequisites: QuickML Knowledge Base & Endpoints
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+1. Open your **Zoho Catalyst Console → QuickML → Generative AI → Knowledge Base**.
+2. **Upload your documentation** (PDF, DOCX, TXT, WorkDrive, or Zoho Learn) and wait for indexing to complete.
+3. Deploy a **Response Generation** RAG endpoint (and optionally an **Agentic RAG** endpoint) and note each **Endpoint URL** and **Endpoint Key**.
+4. Ensure your Zoho OAuth 2.0 credentials include the `QuickML.deployment.READ` scope.
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+---
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Local Setup
 
-## Learn More
+1. Install dependencies:
+   ```bash
+   npm install
+   ```
 
-To learn more about Next.js, take a look at the following resources:
+2. Copy `.env.example` to `.env.local` and fill in your credentials:
+   ```env
+   ZOHO_CLIENT_ID=
+   ZOHO_CLIENT_SECRET=
+   ZOHO_REFRESH_TOKEN=
+   ZOHO_ACCOUNTS_URL=
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+   QUICKML_ENDPOINT_URL=
+   QUICKML_ENDPOINT_KEY=
+   QUICKML_ENVIRONMENT=
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+   QUICKML_AGENTIC_ENDPOINT_URL=
+   QUICKML_AGENTIC_ENDPOINT_KEY=
 
-## Deploy on Vercel
+   ORG_ID=
+   ```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+3. Run locally:
+   ```bash
+   npm run dev
+   ```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+4. Run tests, lint, and production build:
+   ```bash
+   npm run lint
+   node --test tests/*.test.mjs
+   npm run build
+   ```
+
+---
+
+## Deploying to Zoho Catalyst Slate
+
+1. Push this repository to GitHub/GitLab.
+2. In **Catalyst Console → Slate**, connect your repository and select **Next.js** as the framework.
+3. Open **Slate → Configuration → Environment Variables** and add all variables from `.env.example` (use `ORG_ID` for your Catalyst Organization ID).
+4. Trigger a build and deploy.
+   > **Note:** Slate injects environment variables at build time—whenever you update any variable in the Console, trigger a new build/deploy.
