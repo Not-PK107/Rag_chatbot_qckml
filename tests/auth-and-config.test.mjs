@@ -15,6 +15,7 @@ const ENV_KEYS = [
   'QUICKML_ENDPOINT_URL',
   'QUICKML_ENDPOINT_KEY',
   'QUICKML_ENVIRONMENT',
+  'ORG_ID',
   'CATALYST_ORG_ID',
 ];
 
@@ -26,7 +27,7 @@ function setAllValidEnv() {
   process.env.QUICKML_ENDPOINT_URL = 'https://api.catalyst.zoho.in/quickml/rag';
   process.env.QUICKML_ENDPOINT_KEY = 'test-endpoint-key';
   process.env.QUICKML_ENVIRONMENT = 'Development';
-  process.env.CATALYST_ORG_ID = '123456789';
+  process.env.ORG_ID = '123456789';
 }
 
 function clearAllEnv() {

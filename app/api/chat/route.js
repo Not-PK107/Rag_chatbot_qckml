@@ -3,6 +3,9 @@ import { ConfigurationError } from '@/lib/config';
 import { ZohoAuthError } from '@/lib/zohoAuth';
 import { queryQuickML, QuickMLError, RAG_MODES } from '@/lib/quickml';
 
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
+
 export async function POST(request) {
   let body;
   try {

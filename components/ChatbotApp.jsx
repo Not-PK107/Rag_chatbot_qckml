@@ -123,16 +123,22 @@ export default function ChatbotApp() {
       });
 
       let data = null;
+      let rawText = '';
       try {
-        data = await response.json();
+        rawText = await response.text();
+        data = rawText ? JSON.parse(rawText) : null;
       } catch {
         data = null;
       }
 
       if (!response.ok) {
+        const fallbackDetail =
+          rawText && !rawText.trim().startsWith('<')
+            ? rawText.trim().slice(0, 160)
+            : response.statusText || '';
         const errorMessage =
           data?.error ||
-          `Request failed (HTTP ${response.status}). Please try again.`;
+          `Request failed (HTTP ${response.status}${fallbackDetail ? `: ${fallbackDetail}` : ''}). Please try again.`;
 
         appendMessageToConversation(conversationId, {
           id: createId(),
