@@ -193,9 +193,34 @@ function FormattedResponse({ content }) {
 
 function ChatMessage({ message, onRetry, isLoading }) {
   const [copied, setCopied] = useState(false);
+  const fullContent = message.content || '';
+  const shouldAnimate =
+    message.role === 'assistant' &&
+    !message.isError &&
+    message.animate === true;
+  const [revealedLength, setRevealedLength] = useState(() =>
+    shouldAnimate ? Math.min(24, fullContent.length) : fullContent.length
+  );
   const copyTimerRef = useRef(null);
   const isUser = message.role === 'user';
   const isError = message.isError === true;
+
+  useEffect(() => {
+    if (!shouldAnimate || revealedLength >= fullContent.length) return;
+
+    const step = Math.max(8, Math.ceil(fullContent.length / 22));
+    const timer = setInterval(() => {
+      setRevealedLength((prev) => {
+        const next = Math.min(fullContent.length, prev + step);
+        if (next >= fullContent.length) {
+          clearInterval(timer);
+        }
+        return next;
+      });
+    }, 20);
+
+    return () => clearInterval(timer);
+  }, [shouldAnimate, fullContent.length, revealedLength]);
 
   useEffect(() => {
     return () => {
@@ -204,6 +229,10 @@ function ChatMessage({ message, onRetry, isLoading }) {
       }
     };
   }, []);
+
+  const displayedContent = shouldAnimate
+    ? fullContent.slice(0, revealedLength)
+    : fullContent;
 
   const handleCopy = async () => {
     try {
@@ -255,10 +284,10 @@ function ChatMessage({ message, onRetry, isLoading }) {
       >
         {isError ? (
           <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
-            {message.content}
+            {displayedContent}
           </p>
         ) : (
-          <FormattedResponse content={message.content} />
+          <FormattedResponse content={displayedContent} />
         )}
 
         <div

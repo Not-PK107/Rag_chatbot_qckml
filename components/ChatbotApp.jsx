@@ -150,6 +150,7 @@ export default function ChatbotApp() {
         id: createId(),
         role: 'assistant',
         content: data?.answer || 'No response received.',
+        animate: true,
         timestamp: new Date().toISOString(),
       });
     } catch {
@@ -263,6 +264,7 @@ export default function ChatbotApp() {
             messages={activeMessages}
             isLoading={isLoading}
             onRetry={handleRetry}
+            selectedMode={activeConversation?.mode || selectedMode}
           />
         )}
 
