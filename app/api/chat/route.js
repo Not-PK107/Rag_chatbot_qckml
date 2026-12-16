@@ -5,6 +5,7 @@ import { queryQuickML, QuickMLError, RAG_MODES } from '@/lib/quickml';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
+export const maxDuration = 60;
 
 export async function POST(request) {
   let body;
