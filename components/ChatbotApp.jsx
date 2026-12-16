@@ -30,9 +30,9 @@ function subscribeTheme(callback) {
 
 function getThemeSnapshot() {
   try {
-    return localStorage.getItem('theme') === 'dark';
+    return localStorage.getItem('theme') !== 'light';
   } catch {
-    return false;
+    return true;
   }
 }
 
@@ -47,7 +47,7 @@ export default function ChatbotApp() {
   const isDark = useSyncExternalStore(
     subscribeTheme,
     getThemeSnapshot,
-    () => false
+    () => true
   );
 
   useEffect(() => {
@@ -91,7 +91,6 @@ export default function ChatbotApp() {
     conversationId,
     query,
     mode,
-    quickmlConversationId,
     { replaceErrorId = null } = {}
   ) => {
     if (inFlightRef.current) return;
@@ -115,11 +114,7 @@ export default function ChatbotApp() {
       const response = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          query,
-          mode,
-          conversationId: quickmlConversationId,
-        }),
+        body: JSON.stringify({ query, mode }),
       });
 
       let data = null;
@@ -151,20 +146,10 @@ export default function ChatbotApp() {
         return;
       }
 
-      if (data?.conversationId) {
-        setConversations((prev) =>
-          prev.map((conv) =>
-            conv.id === conversationId
-              ? { ...conv, quickmlConversationId: data.conversationId }
-              : conv
-          )
-        );
-      }
-
       appendMessageToConversation(conversationId, {
         id: createId(),
         role: 'assistant',
-        content: data.answer,
+        content: data?.answer || 'No response received.',
         timestamp: new Date().toISOString(),
       });
     } catch {
@@ -196,7 +181,6 @@ export default function ChatbotApp() {
 
     let targetConversationId = activeConversationId;
     const modeToUse = activeConversation?.mode || selectedMode;
-    const quickmlConvId = activeConversation?.quickmlConversationId || null;
 
     if (!targetConversationId) {
       targetConversationId = createId();
@@ -204,7 +188,6 @@ export default function ChatbotApp() {
         id: targetConversationId,
         title: buildConversationTitle(query),
         mode: modeToUse,
-        quickmlConversationId: null,
         createdAt: new Date().toISOString(),
         messages: [userMessage],
       };
@@ -214,14 +197,13 @@ export default function ChatbotApp() {
       appendMessageToConversation(targetConversationId, userMessage);
     }
 
-    sendToQuickML(targetConversationId, query, modeToUse, quickmlConvId);
+    sendToQuickML(targetConversationId, query, modeToUse);
   };
 
   const handleRetry = (errorMessageId, query) => {
     if (!activeConversationId) return;
     const modeToUse = activeConversation?.mode || selectedMode;
-    const quickmlConvId = activeConversation?.quickmlConversationId || null;
-    sendToQuickML(activeConversationId, query, modeToUse, quickmlConvId, {
+    sendToQuickML(activeConversationId, query, modeToUse, {
       replaceErrorId: errorMessageId,
     });
   };

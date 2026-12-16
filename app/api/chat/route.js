@@ -30,12 +30,16 @@ export async function POST(request) {
       ? body.mode.trim()
       : RAG_MODES.RESPONSE_GENERATION;
 
-  const conversationId =
-    typeof body?.conversationId === 'string' ? body.conversationId.trim() : null;
-
   try {
-    const result = await queryQuickML(query, { mode, conversationId });
-    return NextResponse.json(result, { status: 200 });
+    const result = await queryQuickML(query, { mode });
+    return NextResponse.json(
+      {
+        answer: result.answer,
+        responseType: result.responseType,
+        mode: result.mode,
+      },
+      { status: 200 }
+    );
   } catch (err) {
     console.error('[/api/chat] Error:', err?.name || 'Error', err?.message || err);
 

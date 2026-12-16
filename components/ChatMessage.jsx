@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 
 function formatTimestamp(isoString) {
   if (!isoString) return '';
@@ -191,16 +191,28 @@ function FormattedResponse({ content }) {
   );
 }
 
-export default function ChatMessage({ message, onRetry, isLoading }) {
+function ChatMessage({ message, onRetry, isLoading }) {
   const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef(null);
   const isUser = message.role === 'user';
   const isError = message.isError === true;
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) {
+        clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(message.content || '');
       setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
+      if (copyTimerRef.current) {
+        clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = setTimeout(() => setCopied(false), 1800);
     } catch {
       // Ignore clipboard errors in restricted environments
     }
@@ -285,3 +297,5 @@ export default function ChatMessage({ message, onRetry, isLoading }) {
     </div>
   );
 }
+
+export default memo(ChatMessage);
