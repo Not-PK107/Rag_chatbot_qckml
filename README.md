@@ -1,5 +1,8 @@
 # Knowledge-Base Chatbot (QuickML RAG + Catalyst Slate)
 
+[![CI](https://github.com/Not-PK107/Rag_chatbot_qckml/actions/workflows/ci.yml/badge.svg)](https://github.com/Not-PK107/Rag_chatbot_qckml/actions/workflows/ci.yml)
+[![Version](https://img.shields.io/github/v/release/Not-PK107/Rag_chatbot_qckml?label=version&sort=semver)](https://github.com/Not-PK107/Rag_chatbot_qckml/releases)
+
 A Next.js (JavaScript + Tailwind CSS) documentation chatbot powered by **Zoho Catalyst QuickML** Retrieval-Augmented Generation (RAG) and hosted on **Zoho Catalyst Slate**. Supports both **Standard RAG** (Response Generation) and **Agentic RAG** deployments, dark/light themes, and in-memory session conversation history.
 
 ---
@@ -45,7 +48,7 @@ A Next.js (JavaScript + Tailwind CSS) documentation chatbot powered by **Zoho Ca
 4. Run tests, lint, and production build:
    ```bash
    npm run lint
-   node --test tests/*.test.mjs
+   npm test
    npm run build
    ```
 
@@ -58,3 +61,14 @@ A Next.js (JavaScript + Tailwind CSS) documentation chatbot powered by **Zoho Ca
 3. Open **Slate → Configuration → Environment Variables** and add all variables from `.env.example` (use `ORG_ID` for your Catalyst Organization ID).
 4. Trigger a build and deploy.
    > **Note:** Slate injects environment variables at build time—whenever you update any variable in the Console, trigger a new build/deploy.
+
+---
+
+## Versioning & Releases
+
+This project uses [Semantic Versioning](https://semver.org/). Pushing a version tag (`v*.*.*`) triggers the [Release workflow](.github/workflows/release.yml), which verifies the tag matches `package.json`, runs `lint`, `test`, and `build`, and publishes a GitHub Release.
+
+```bash
+npm version patch   # or minor / major
+git push origin main --follow-tags
+```
