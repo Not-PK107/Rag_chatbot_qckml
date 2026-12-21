@@ -20,6 +20,11 @@ export default function ChatInput({
       return;
     }
 
+    if (trimmed.length > 4000) {
+      setValidationError('Question must be 4,000 characters or fewer.');
+      return;
+    }
+
     setValidationError('');
     setValue('');
     onSend(trimmed);
@@ -46,6 +51,7 @@ export default function ChatInput({
         <div className="flex flex-col rounded-2xl border border-slate-300 bg-slate-50 px-3 pt-2.5 pb-2 shadow-2xs transition focus-within:border-indigo-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-indigo-500/15 dark:border-slate-700 dark:bg-slate-800/80 dark:focus-within:bg-slate-800">
           <textarea
             rows={1}
+            maxLength={4000}
             value={value}
             disabled={isLoading}
             onChange={(e) => {

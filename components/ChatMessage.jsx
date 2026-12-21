@@ -71,7 +71,7 @@ function renderInlineText(text) {
  * Converts markdown-formatted assistant responses into clean, structured
  * paragraphs, headings, and lists with zero raw asterisks or hashes.
  */
-function FormattedResponse({ content }) {
+const FormattedResponse = memo(function FormattedResponse({ content }) {
   const lines = String(content || '').split(/\r?\n/);
   const blocks = [];
   let currentList = null;
@@ -189,7 +189,7 @@ function FormattedResponse({ content }) {
       })}
     </div>
   );
-}
+});
 
 function ChatMessage({ message, onRetry, isLoading }) {
   const [copied, setCopied] = useState(false);
@@ -206,7 +206,7 @@ function ChatMessage({ message, onRetry, isLoading }) {
   const isError = message.isError === true;
 
   useEffect(() => {
-    if (!shouldAnimate || revealedLength >= fullContent.length) return;
+    if (!shouldAnimate) return;
 
     const step = Math.max(8, Math.ceil(fullContent.length / 22));
     const timer = setInterval(() => {
@@ -220,7 +220,7 @@ function ChatMessage({ message, onRetry, isLoading }) {
     }, 20);
 
     return () => clearInterval(timer);
-  }, [shouldAnimate, fullContent.length, revealedLength]);
+  }, [shouldAnimate, fullContent.length]);
 
   useEffect(() => {
     return () => {

@@ -1,11 +1,18 @@
 'use client';
 
-import { useState, useRef, useEffect, useSyncExternalStore } from 'react';
+import {
+  useState,
+  useRef,
+  useEffect,
+  useCallback,
+  useSyncExternalStore,
+} from 'react';
 import ChatHeader from './ChatHeader';
 import ConversationSidebar from './ConversationSidebar';
 import WelcomeScreen from './WelcomeScreen';
 import ChatWindow from './ChatWindow';
 import ChatInput from './ChatInput';
+import EndpointDocumentsDrawer from './EndpointDocumentsDrawer';
 
 function createId() {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) {
@@ -42,7 +49,98 @@ export default function ChatbotApp() {
   const [selectedMode, setSelectedMode] = useState('response_generation');
   const [isLoading, setIsLoading] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isDocumentsOpen, setIsDocumentsOpen] = useState(false);
+  const [documentsData, setDocumentsData] = useState(null);
+  const [isDocumentsLoading, setIsDocumentsLoading] = useState(false);
+  const [documentsError, setDocumentsError] = useState(null);
+  const [documentsLastUpdatedAt, setDocumentsLastUpdatedAt] = useState(null);
   const inFlightRef = useRef(false);
+  const abortControllerRef = useRef(null);
+  const documentsAbortRef = useRef(null);
+  const activeConversationIdRef = useRef(activeConversationId);
+  const selectedModeRef = useRef(selectedMode);
+  const conversationsRef = useRef(conversations);
+
+  useEffect(() => {
+    activeConversationIdRef.current = activeConversationId;
+  }, [activeConversationId]);
+
+  useEffect(() => {
+    selectedModeRef.current = selectedMode;
+  }, [selectedMode]);
+
+  useEffect(() => {
+    conversationsRef.current = conversations;
+  }, [conversations]);
+
+  useEffect(() => {
+    return () => {
+      abortControllerRef.current?.abort();
+      documentsAbortRef.current?.abort();
+    };
+  }, []);
+
+  const fetchEndpointDocuments = useCallback(async (modeOverride) => {
+    documentsAbortRef.current?.abort();
+    const controller = new AbortController();
+    documentsAbortRef.current = controller;
+
+    const modeToFetch =
+      typeof modeOverride === 'string'
+        ? modeOverride
+        : selectedModeRef.current || 'response_generation';
+
+    setIsDocumentsLoading(true);
+    setDocumentsError(null);
+
+    try {
+      const response = await fetch(
+        `/api/documents?mode=${encodeURIComponent(modeToFetch)}`,
+        {
+          method: 'GET',
+          cache: 'no-store',
+          signal: controller.signal,
+        }
+      );
+
+      let payload = null;
+      let rawText = '';
+      try {
+        rawText = await response.text();
+        payload = rawText ? JSON.parse(rawText) : null;
+      } catch {
+        payload = null;
+      }
+
+      if (!response.ok) {
+        const fallbackDetail =
+          rawText && !rawText.trim().startsWith('<')
+            ? rawText.trim().slice(0, 160)
+            : response.statusText || '';
+        throw new Error(
+          payload?.error ||
+            `Failed to fetch documents (HTTP ${response.status}${fallbackDetail ? `: ${fallbackDetail}` : ''}).`
+        );
+      }
+
+      setDocumentsData(payload);
+      setDocumentsLastUpdatedAt(new Date().toISOString());
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
+      setDocumentsError(
+        err?.message || 'Unable to load endpoint documents. Please try again.'
+      );
+    } finally {
+      if (documentsAbortRef.current === controller) {
+        documentsAbortRef.current = null;
+      }
+      setIsDocumentsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchEndpointDocuments(selectedMode);
+  }, [fetchEndpointDocuments, selectedMode]);
 
   const isDark = useSyncExternalStore(
     subscribeTheme,
@@ -58,7 +156,7 @@ export default function ChatbotApp() {
     conversations.find((c) => c.id === activeConversationId) || null;
   const activeMessages = activeConversation ? activeConversation.messages : [];
 
-  const handleToggleTheme = () => {
+  const handleToggleTheme = useCallback(() => {
     const next = !isDark;
     try {
       localStorage.setItem('theme', next ? 'dark' : 'light');
@@ -66,174 +164,181 @@ export default function ChatbotApp() {
       // Ignore storage access errors
     }
     window.dispatchEvent(new Event('theme-change'));
-  };
+  }, [isDark]);
 
-  const appendMessageToConversation = (
-    conversationId,
-    message,
-    { replaceErrorId = null } = {}
-  ) => {
+  const appendMessageToConversation = useCallback((conversationId, message) => {
     setConversations((prev) =>
-      prev.map((conv) => {
-        if (conv.id !== conversationId) return conv;
-        const filtered = replaceErrorId
-          ? conv.messages.filter((m) => m.id !== replaceErrorId)
-          : conv.messages;
-        return {
-          ...conv,
-          messages: [...filtered, message],
-        };
-      })
+      prev.map((conv) =>
+        conv.id === conversationId
+          ? { ...conv, messages: [...conv.messages, message] }
+          : conv
+      )
     );
-  };
+  }, []);
 
-  const sendToQuickML = async (
-    conversationId,
-    query,
-    mode,
-    { replaceErrorId = null } = {}
-  ) => {
-    if (inFlightRef.current) return;
-    inFlightRef.current = true;
-    setIsLoading(true);
+  const sendToQuickML = useCallback(
+    async (conversationId, query, mode, { replaceErrorId = null } = {}) => {
+      if (inFlightRef.current) return;
+      inFlightRef.current = true;
+      setIsLoading(true);
 
-    if (replaceErrorId) {
-      setConversations((prev) =>
-        prev.map((conv) =>
-          conv.id === conversationId
-            ? {
-                ...conv,
-                messages: conv.messages.filter((m) => m.id !== replaceErrorId),
-              }
-            : conv
-        )
-      );
-    }
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
 
-    try {
-      const response = await fetch('/api/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query, mode }),
-      });
-
-      let data = null;
-      let rawText = '';
-      try {
-        rawText = await response.text();
-        data = rawText ? JSON.parse(rawText) : null;
-      } catch {
-        data = null;
+      if (replaceErrorId) {
+        setConversations((prev) =>
+          prev.map((conv) =>
+            conv.id === conversationId
+              ? {
+                  ...conv,
+                  messages: conv.messages.filter((m) => m.id !== replaceErrorId),
+                }
+              : conv
+          )
+        );
       }
 
-      if (!response.ok) {
-        const fallbackDetail =
-          rawText && !rawText.trim().startsWith('<')
-            ? rawText.trim().slice(0, 160)
-            : response.statusText || '';
-        const errorMessage =
-          data?.error ||
-          `Request failed (HTTP ${response.status}${fallbackDetail ? `: ${fallbackDetail}` : ''}). Please try again.`;
+      try {
+        const response = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query, mode }),
+          signal: controller.signal,
+        });
+
+        let data = null;
+        let rawText = '';
+        try {
+          rawText = await response.text();
+          data = rawText ? JSON.parse(rawText) : null;
+        } catch {
+          data = null;
+        }
+
+        if (!response.ok) {
+          const fallbackDetail =
+            rawText && !rawText.trim().startsWith('<')
+              ? rawText.trim().slice(0, 160)
+              : response.statusText || '';
+          const errorMessage =
+            data?.error ||
+            `Request failed (HTTP ${response.status}${fallbackDetail ? `: ${fallbackDetail}` : ''}). Please try again.`;
+
+          appendMessageToConversation(conversationId, {
+            id: createId(),
+            role: 'assistant',
+            content: errorMessage,
+            isError: true,
+            retryQuery: query,
+            timestamp: new Date().toISOString(),
+          });
+          return;
+        }
 
         appendMessageToConversation(conversationId, {
           id: createId(),
           role: 'assistant',
-          content: errorMessage,
+          content: data?.answer || 'No response received.',
+          animate: true,
+          timestamp: new Date().toISOString(),
+        });
+      } catch (err) {
+        if (err?.name === 'AbortError') return;
+        appendMessageToConversation(conversationId, {
+          id: createId(),
+          role: 'assistant',
+          content:
+            'Network error: Unable to reach the server. Please check your connection and retry.',
           isError: true,
           retryQuery: query,
           timestamp: new Date().toISOString(),
         });
-        return;
+      } finally {
+        if (abortControllerRef.current === controller) {
+          abortControllerRef.current = null;
+        }
+        inFlightRef.current = false;
+        setIsLoading(false);
+      }
+    },
+    [appendMessageToConversation]
+  );
+
+  const handleSend = useCallback(
+    (rawQuery) => {
+      const query = rawQuery.trim();
+      if (!query || inFlightRef.current) return;
+
+      const userMessage = {
+        id: createId(),
+        role: 'user',
+        content: query,
+        timestamp: new Date().toISOString(),
+      };
+
+      let targetConversationId = activeConversationIdRef.current;
+      const activeConv = conversationsRef.current.find(
+        (c) => c.id === targetConversationId
+      );
+      const modeToUse = activeConv?.mode || selectedModeRef.current;
+
+      if (!targetConversationId) {
+        targetConversationId = createId();
+        const newConv = {
+          id: targetConversationId,
+          title: buildConversationTitle(query),
+          mode: modeToUse,
+          createdAt: new Date().toISOString(),
+          messages: [userMessage],
+        };
+        setConversations((prev) => [newConv, ...prev]);
+        setActiveConversationId(targetConversationId);
+      } else {
+        appendMessageToConversation(targetConversationId, userMessage);
       }
 
-      appendMessageToConversation(conversationId, {
-        id: createId(),
-        role: 'assistant',
-        content: data?.answer || 'No response received.',
-        animate: true,
-        timestamp: new Date().toISOString(),
+      sendToQuickML(targetConversationId, query, modeToUse);
+    },
+    [appendMessageToConversation, sendToQuickML]
+  );
+
+  const handleRetry = useCallback(
+    (errorMessageId, query) => {
+      const convId = activeConversationIdRef.current;
+      if (!convId) return;
+      const activeConv = conversationsRef.current.find((c) => c.id === convId);
+      const modeToUse = activeConv?.mode || selectedModeRef.current;
+      sendToQuickML(convId, query, modeToUse, {
+        replaceErrorId: errorMessageId,
       });
-    } catch {
-      appendMessageToConversation(conversationId, {
-        id: createId(),
-        role: 'assistant',
-        content:
-          'Network error: Unable to reach the server. Please check your connection and retry.',
-        isError: true,
-        retryQuery: query,
-        timestamp: new Date().toISOString(),
-      });
-    } finally {
-      inFlightRef.current = false;
-      setIsLoading(false);
-    }
-  };
+    },
+    [sendToQuickML]
+  );
 
-  const handleSend = (rawQuery) => {
-    const query = rawQuery.trim();
-    if (!query || inFlightRef.current) return;
-
-    const userMessage = {
-      id: createId(),
-      role: 'user',
-      content: query,
-      timestamp: new Date().toISOString(),
-    };
-
-    let targetConversationId = activeConversationId;
-    const modeToUse = activeConversation?.mode || selectedMode;
-
-    if (!targetConversationId) {
-      targetConversationId = createId();
-      const newConv = {
-        id: targetConversationId,
-        title: buildConversationTitle(query),
-        mode: modeToUse,
-        createdAt: new Date().toISOString(),
-        messages: [userMessage],
-      };
-      setConversations((prev) => [newConv, ...prev]);
-      setActiveConversationId(targetConversationId);
-    } else {
-      appendMessageToConversation(targetConversationId, userMessage);
-    }
-
-    sendToQuickML(targetConversationId, query, modeToUse);
-  };
-
-  const handleRetry = (errorMessageId, query) => {
-    if (!activeConversationId) return;
-    const modeToUse = activeConversation?.mode || selectedMode;
-    sendToQuickML(activeConversationId, query, modeToUse, {
-      replaceErrorId: errorMessageId,
-    });
-  };
-
-  const handleNewConversation = () => {
+  const handleNewConversation = useCallback(() => {
     if (inFlightRef.current) return;
     setActiveConversationId(null);
-  };
+  }, []);
 
-  const handleSelectConversation = (conversationId) => {
+  const handleSelectConversation = useCallback((conversationId) => {
     if (inFlightRef.current) return;
     setActiveConversationId(conversationId);
-    const found = conversations.find((c) => c.id === conversationId);
+    const found = conversationsRef.current.find((c) => c.id === conversationId);
     if (found?.mode) {
       setSelectedMode(found.mode);
     }
-  };
+  }, []);
 
-  const handleChangeMode = (mode) => {
+  const handleChangeMode = useCallback((mode) => {
     if (inFlightRef.current) return;
     setSelectedMode(mode);
-    if (activeConversationId) {
+    const convId = activeConversationIdRef.current;
+    if (convId) {
       setConversations((prev) =>
-        prev.map((conv) =>
-          conv.id === activeConversationId ? { ...conv, mode } : conv
-        )
+        prev.map((conv) => (conv.id === convId ? { ...conv, mode } : conv))
       );
     }
-  };
+  }, []);
 
   return (
     <div className="flex h-dvh bg-slate-50 dark:bg-slate-950">
@@ -255,6 +360,14 @@ export default function ChatbotApp() {
           isDark={isDark}
           onToggleTheme={handleToggleTheme}
           onOpenSidebar={() => setIsSidebarOpen(true)}
+          onOpenDocuments={() => setIsDocumentsOpen(true)}
+          documentsBadge={
+            documentsData
+              ? documentsData.allDocuments
+                ? 'All'
+                : String(documentsData.documents?.length ?? 0)
+              : null
+          }
         />
 
         {activeMessages.length === 0 ? (
@@ -275,6 +388,16 @@ export default function ChatbotApp() {
           onChangeMode={handleChangeMode}
         />
       </div>
+
+      <EndpointDocumentsDrawer
+        isOpen={isDocumentsOpen}
+        onClose={() => setIsDocumentsOpen(false)}
+        data={documentsData}
+        isLoading={isDocumentsLoading}
+        error={documentsError}
+        lastUpdatedAt={documentsLastUpdatedAt}
+        onRefresh={fetchEndpointDocuments}
+      />
     </div>
   );
 }

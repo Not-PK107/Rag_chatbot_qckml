@@ -1,7 +1,12 @@
 import { NextResponse } from 'next/server';
 import { ConfigurationError } from '@/lib/config';
 import { ZohoAuthError } from '@/lib/zohoAuth';
-import { queryQuickML, QuickMLError, RAG_MODES } from '@/lib/quickml';
+import {
+  queryQuickML,
+  QuickMLError,
+  RAG_MODES,
+  MAX_QUERY_LENGTH,
+} from '@/lib/quickml';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -26,13 +31,20 @@ export async function POST(request) {
     );
   }
 
+  if (query.length > MAX_QUERY_LENGTH) {
+    return NextResponse.json(
+      { error: `Question must be ${MAX_QUERY_LENGTH} characters or fewer.` },
+      { status: 400 }
+    );
+  }
+
   const mode =
     typeof body?.mode === 'string' && body.mode.trim()
       ? body.mode.trim()
       : RAG_MODES.RESPONSE_GENERATION;
 
   try {
-    const result = await queryQuickML(query, { mode });
+    const result = await queryQuickML(query, { mode, signal: request.signal });
     return NextResponse.json(
       {
         answer: result.answer,
